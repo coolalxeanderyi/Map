@@ -214,13 +214,17 @@ label.big{display:block;font-size:23px;font-weight:900;margin-bottom:10px}
 <div class="tools"><button class="btn hot" id="sSave" type="button">💾 存起來</button><button class="btn ghost" id="sClose" type="button">關閉</button></div>
 <details class="more"><summary>📤 幫爺奶設定：產生設定連結</summary>
 <p class="note">在你自己的手機填好上面的資料，按下面按鈕複製連結，用 LINE 傳給爺奶。他們點開連結，地址和電話就會自動存進他們的手機。</p>
-<button class="btn" id="sLink" type="button">🔗 複製設定連結</button><p class="note" id="sLinkMsg"></p></details>
+<button class="btn" id="sLink" type="button">🔗 複製設定連結</button><p class="note" id="sLinkMsg"></p>
+<p class="note" style="margin-top:12px"><b>爺奶用 iPhone？</b>iPhone 主畫面上的 App 和 Safari 的資料是分開的，用下面這顆按鈕比較好：會產生一個含地址和電話的 iPhone 描述檔，裝好後打開就已經設定好了。</p>
+<button class="btn" id="sProfile" type="button">🍎 產生 iPhone 描述檔（含地址、電話）</button><p class="note" id="sProfileMsg"></p></details>
 <button class="btn ghost" id="sA2hs" type="button" style="margin-top:10px">📲 怎麼加到手機主畫面</button>
+<a class="btn ghost" href="tucheng-helper.mobileconfig" style="margin-top:10px">🍎 下載 iPhone 描述檔（不含地址）</a>
 </div></div>
 <div class="sheet" id="a2hs" role="dialog" aria-modal="true" aria-labelledby="a2hsT" hidden><div class="sheetIn">
 <h2 id="a2hsT">📲 把小幫手放到手機桌面</h2>
 <p class="note">放到桌面後，就像一個 App，點一下就打開，不用再找網址。</p>
 <ol class="howto" id="a2hsSteps"></ol>
+<div id="a2hsIOS" hidden><p class="note" style="font-size:17px">或是用<b>描述檔</b>一次裝好：</p><a class="btn" href="tucheng-helper.mobileconfig">🍎 下載 iPhone 描述檔</a><p class="note">下載後到「設定」→ 最上面的「已下載描述檔」→「安裝」。</p></div>
 <div class="tools"><button class="btn hot" id="a2hsOk" type="button">我知道了</button><button class="btn ghost" id="a2hsLater" type="button">下次再說</button></div>
 </div></div>
 <div class="sheet" id="ride" role="dialog" aria-modal="true" aria-labelledby="rideT" hidden><div class="sheetIn ride">
@@ -239,7 +243,7 @@ const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.par
 let ME=LS.get('me',{addr:'',label:'',fam:[]});
 const HOME=()=>ME.addr||'';
 // 設定連結：#setup=...（# 後面的內容不會傳到伺服器）
-try{const m=location.hash.match(/^#setup=(.+)$/);if(m){const d=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')))));if(d&&typeof d==='object'){ME={addr:String(d.addr||''),label:String(d.label||''),fam:(d.fam||[]).slice(0,3).map(f=>({n:String(f.n||''),t:String(f.t||'')}))};LS.set('me',ME);setTimeout(()=>toast('✅ 地址和電話設定好了'),300)}history.replaceState(null,'',location.pathname+location.search)}}catch(e){}
+try{const m=location.hash.match(/^#setup=(.+)$/);if(m&&LS.get('setupApplied','')===m[1]){history.replaceState(null,'',location.pathname+location.search)}else if(m){LS.set('setupApplied',m[1]);const d=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')))));if(d&&typeof d==='object'){ME={addr:String(d.addr||''),label:String(d.label||''),fam:(d.fam||[]).slice(0,3).map(f=>({n:String(f.n||''),t:String(f.t||'')}))};LS.set('me',ME);setTimeout(()=>toast('✅ 地址和電話設定好了'),300)}history.replaceState(null,'',location.pathname+location.search)}}catch(e){}
 const gdir=(d,m)=>`https://www.google.com/maps/dir/?api=1${HOME()?'&origin='+encodeURIComponent(HOME()):''}&destination=${encodeURIComponent(d)}&travelmode=${m}`;
 const gsearch=q=>`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 
@@ -267,6 +271,18 @@ const readSetup=()=>({addr:$('sAddr').value.trim(),label:$('sLabel').value.trim(
 $('openSetup').addEventListener('click',openSetup);
 $('sClose').addEventListener('click',()=>{$('setup').hidden=true});
 $('sSave').addEventListener('click',()=>{ME=readSetup();LS.set('me',ME);drawHome();if(FOOD.length)drawFood();$('setup').hidden=true;toast('✅ 存好了')});
+$('sProfile').addEventListener('click',async()=>{
+ const d=readSetup();if(!d.addr&&!d.fam.length){$('sProfileMsg').textContent='請先在上面填地址或電話。';return}
+ try{
+  const b=btoa(unescape(encodeURIComponent(JSON.stringify(d)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  let xml=await (await fetch('tucheng-helper.mobileconfig',{cache:'no-store'})).text();
+  xml=xml.replace('<string>https://coolalxeanderyi.github.io/Map/</string>',`<string>https://coolalxeanderyi.github.io/Map/#setup=${b}</string>`)
+   .replace('<string>土城小幫手</string>\n\t<key>PayloadIdentifier</key>','<string>土城小幫手（已設定地址）</string>\n\t<key>PayloadIdentifier</key>');
+  const url=URL.createObjectURL(new Blob([xml],{type:'application/x-apple-aspen-config'}));
+  const a=document.createElement('a');a.href=url;a.download='土城小幫手.mobileconfig';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  $('sProfileMsg').textContent='✅ 已產生！用 AirDrop 或 LINE 把這個檔案傳到爺奶的 iPhone，用「檔案」App 打開，再到「設定」→「已下載描述檔」安裝。這個檔案裡有地址，不要傳到公開的地方。';
+ }catch(e){$('sProfileMsg').textContent='產生失敗，請確認有網路再試一次。'}
+});
 $('sLink').addEventListener('click',async()=>{
  const d=readSetup(),b=btoa(unescape(encodeURIComponent(JSON.stringify(d)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
  const url=location.origin+location.pathname+'#setup='+b;
@@ -297,6 +313,7 @@ function openA2hs(){
   `按 <span class="k">加到主畫面</span>（或「安裝應用程式」）`,
   `按 <span class="k">新增</span>，桌面就會出現小火車圖示 🚃`
  ]).map(x=>`<li><span>${x}</span></li>`).join('');
+ $('a2hsIOS').hidden=!isIOS;
  $('a2hs').hidden=false;
 }
 $('a2hsOk').addEventListener('click',()=>{$('a2hs').hidden=true;LS.set('a2hsDone',1)});
