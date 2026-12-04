@@ -1,0 +1,16 @@
+name: probe
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/probe.yml"]
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          sleep 60
+          for i in 1 2 3 4 5 6; do
+            R=$(curl -s -o /tmp/f -D /tmp/h -w "%{http_code}" "https://coolalxeanderyi.github.io/Map/tucheng-helper.mobileconfig?x=$RANDOM")
+            echo "try $i -> $R $(grep -i '^content-type' /tmp/h)"; [ "$R" = 200 ] && break; sleep 30
+          done
+          head -c 120 /tmp/f; echo
